@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>LeadMitra CRM - Insurance leads, follow-ups & renewals</title>
+  <meta name="description" content="Offline-first lead CRM for Indian insurance agents and POSPs. Data stays on your phone.">
+  <meta name="theme-color" content="#0b2a5b">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="lock" class="lock hidden" aria-modal="true" role="dialog">
+    <div class="lock-box">
+      <img src="icons/icon-192.png" alt="" width="64" height="64">
+      <h2>LeadMitra CRM</h2>
+      <p class="muted">Enter your 4-digit PIN</p>
+      <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+      <p class="err" id="pinErr"></p>
+      <div class="keypad" id="keypad"></div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <button class="icon-btn" id="backBtn" aria-label="Back" hidden>&#8592;</button>
+    <h1 id="title">LeadMitra</h1>
+    <div class="top-actions">
+      <button class="icon-btn" id="lockBtn" aria-label="Lock app" title="Lock" hidden>&#128274;</button>
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode" title="Dark mode">&#9790;</button>
+    </div>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <button class="fab" id="fab" aria-label="Add lead">+</button>
+
+  <nav class="bottomnav" id="nav">
+    <a href="#/home" data-r="home"><span>&#8962;</span>Home</a>
+    <a href="#/leads" data-r="leads"><span>&#9776;</span>Leads</a>
+    <a href="#/pipeline" data-r="pipeline"><span>&#9638;</span>Pipeline</a>
+    <a href="#/tasks" data-r="tasks"><span>&#9200;</span>Follow-ups</a>
+    <a href="#/more" data-r="more"><span>&#8943;</span>More</a>
+  </nav>
+
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="modalTitle"></h2><button class="icon-btn" data-close aria-label="Close">&#10005;</button></div>
+      <div id="modalBody" class="sheet-body"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/core.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
