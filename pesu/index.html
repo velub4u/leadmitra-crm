@@ -47,10 +47,11 @@ details summary{cursor:pointer;color:#94a3b8;font-size:14px;margin:10px 0 4px}
  <div class="btns"><button class="btn me" id="btnMe">🎤 I speak</button><button class="btn them" id="btnThem">👂 They speak</button></div>
  <div class="opts">
   <label><input type="checkbox" id="speakOut" checked>Speak aloud</label>
-  <label><input type="checkbox" id="auto" checked>Auto turn-taking</label>
+  <label><input type="checkbox" id="auto">Auto turn-taking</label>
   <label><input type="checkbox" id="cont">Keep listening (lecture)</label>
   <label>Speed <input type="range" id="rate" min="0.6" max="1.4" step="0.1" value="0.95" style="width:70px"></label>
  </div>
+ <div id="chrome" style="display:none;background:#7c2d12;padding:10px;border-radius:10px;margin:8px 0;font-size:14px">Voice works only in Chrome. <a id="openChrome" style="color:#facc15;font-weight:700" href="intent://velub4u.github.io/leadmitra-crm/pesu/#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome</a></div>
  <div id="live"></div><div id="status"></div>
  <details><summary>⚡ Quick phrases (Gulf / travel)</summary><div class="chips" id="chips"></div></details>
  <details><summary>⌨️ Type instead</summary>
@@ -103,23 +104,30 @@ async function handle(who,text,after){const from=who==="me"?$("myLang").value:$(
   if(f2fOn){(who==="me"?$("fTop"):$("fBot")).textContent=t;(who==="me"?$("fBot"):$("fTop")).textContent=text;}
   speak(t,to,false,after);}
  catch(e){$("live").textContent="";$("status").textContent="Translation failed. Check internet.";}}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,active=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,active=null,micOK=false;
+const ua=navigator.userAgent;const isWV=/; wv\)|Version\/[\d.]+ Chrome/.test(ua)||!/Chrome\//.test(ua)||/Instagram|FBAN|FBAV|Line\//.test(ua);
+if(!SR||isWV)$("chrome").style.display="block";
+async function ensureMic(){if(micOK)return true;try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());micOK=true;return true}
+ catch(e){$("status").textContent="Microphone blocked. Tap the lock icon next to the address → Permissions → Microphone → Allow, then reload.";return false}}
 function stopRec(){if(rec){rec.onend=null;try{rec.stop()}catch(e){}rec=null}document.querySelectorAll(".btn,.hb").forEach(b=>b.classList.remove("on"));active=null;}
-function listen(who){
- if(!SR){$("status").textContent="Voice needs Chrome. You can still type.";return;}
+async function listen(who){
+ if(!SR){$("status").textContent="This browser has no voice input. Open in Chrome (button above), or type.";$("chrome").style.display="block";return;}
+ if(!(await ensureMic()))return;
  if(active===who){stopRec();$("live").textContent="";return;}stopRec();speechSynthesis.cancel();
  active=who;rec=new SR();rec.lang=who==="me"?$("myLang").value:$("theirLang").value;rec.interimResults=true;rec.continuous=false;
  (f2fOn?$(who==="me"?"fMe":"fThem"):$(who==="me"?"btnMe":"btnThem")).classList.add("on");
- $("live").textContent="Listening…";let final="";
+ $("live").textContent="Listening… speak now";let final="";
+ rec.onaudiostart=()=>{$("live").textContent="🎙️ Hearing you…"};
  rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)final+=t;else interim+=t;}
   $("live").textContent=(final+interim)||"Listening…";if(f2fOn)(who==="me"?$("fBot"):$("fTop")).textContent=final+interim;};
- rec.onerror=e=>{if(e.error!=="no-speech"&&e.error!=="aborted")$("status").textContent="Mic: "+e.error+(e.error==="not-allowed"?" (allow microphone for this site)":"");};
+ rec.onerror=e=>{const M={"not-allowed":"Microphone not allowed. Lock icon → Permissions → Microphone → Allow.","service-not-allowed":"Voice service blocked here. Open in Chrome.","network":"Voice needs internet (Google speech). Check data/Wi-Fi.","language-not-supported":"This language isn't supported for speaking. Try English or type.","audio-capture":"No microphone found or another app is using it.","no-speech":"Didn't hear anything. Tap and speak a little louder."};
+  $("status").textContent=M[e.error]||("Mic error: "+e.error);if(e.error==="service-not-allowed")$("chrome").style.display="block";};
  rec.onend=()=>{const w=who;stopRec();
   if(final.trim()){handle(w,final.trim(),()=>{
     if($("cont").checked&&w==="them")listen("them");
     else if($("auto").checked)listen(w==="me"?"them":"me");});}
-  else{$("live").textContent="";if($("cont").checked&&w==="them")setTimeout(()=>listen("them"),300);}};
- rec.start();}
+  else{$("live").textContent="";if(!$("status").textContent)$("status").textContent="Didn't catch that. Tap and try again.";if($("cont").checked&&w==="them")setTimeout(()=>listen("them"),300);}};
+ try{rec.start()}catch(err){$("status").textContent="Could not start mic: "+err.message;stopRec();}}
 $("btnMe").onclick=()=>listen("me");$("btnThem").onclick=()=>listen("them");
 $("typeMe").onclick=()=>{const t=$("typed").value.trim();if(t){handle("me",t);$("typed").value=""}};
 $("typeThem").onclick=()=>{const t=$("typed").value.trim();if(t){handle("them",t);$("typed").value=""}};
