@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pesu - Live Voice Translator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+header{padding:14px 16px;font-weight:700;font-size:20px}
+.wrap{padding:0 14px 24px}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}
+select{flex:1;padding:10px;border-radius:10px;border:0;font-size:15px;background:#1e293b;color:#fff}
+.swap{background:#334155;border:0;color:#fff;border-radius:10px;padding:10px 12px;font-size:18px}
+.btns{display:flex;gap:10px;margin:14px 0}
+.btn{flex:1;padding:22px 8px;border:0;border-radius:18px;font-size:16px;font-weight:700;color:#fff}
+.me{background:#2563eb}.them{background:#16a34a}.btn.on{outline:4px solid #facc15}
+.auto{display:flex;align-items:center;gap:8px;font-size:14px;color:#94a3b8}
+#log{margin-top:12px}
+.msg{background:#1e293b;border-radius:14px;padding:10px 12px;margin:8px 0}
+.msg.me{border-left:5px solid #2563eb}.msg.them{border-left:5px solid #16a34a}
+.src{font-size:13px;color:#94a3b8}.tr{font-size:18px;margin-top:4px}
+.say{float:right;background:none;border:0;color:#facc15;font-size:18px}
+#status{font-size:13px;color:#facc15;min-height:18px}
+textarea{width:100%;border-radius:10px;padding:10px;background:#1e293b;color:#fff;border:0;font-size:15px}
+</style>
+</head>
+<body>
+<header>🗣️ Pesu · Live Voice Translator</header>
+<div class="wrap">
+ <div class="row"><span style="width:60px">Me</span><select id="myLang"></select></div>
+ <div class="row"><span style="width:60px">Them</span><select id="theirLang"></select><button class="swap" id="swap">⇅</button></div>
+ <div class="btns">
+  <button class="btn me" id="btnMe">🎤 I speak</button>
+  <button class="btn them" id="btnThem">👂 They speak</button>
+ </div>
+ <label class="auto"><input type="checkbox" id="speakOut" checked> Speak translation aloud</label>
+ <label class="auto"><input type="checkbox" id="cont"> Keep listening to them (conversation mode)</label>
+ <div id="status"></div>
+ <div class="row"><textarea id="typed" rows="2" placeholder="Or type here and tap Translate"></textarea></div>
+ <div class="row"><button class="swap" style="flex:1" id="typeMe">Translate my text →</button><button class="swap" style="flex:1" id="typeThem">← Translate their text</button></div>
+ <div id="log"></div>
+</div>
+<script>
+const LANGS=[["ta-IN","Tamil"],["en-IN","English (India)"],["en-US","English (US)"],["hi-IN","Hindi"],["ml-IN","Malayalam"],["te-IN","Telugu"],["kn-IN","Kannada"],["bn-IN","Bengali"],["mr-IN","Marathi"],["gu-IN","Gujarati"],["pa-IN","Punjabi"],["ur-PK","Urdu"],["ar-AE","Arabic (UAE)"],["ar-SA","Arabic (Saudi)"],["fr-FR","French"],["de-DE","German"],["es-ES","Spanish"],["it-IT","Italian"],["pt-BR","Portuguese"],["ru-RU","Russian"],["zh-CN","Chinese"],["ja-JP","Japanese"],["ko-KR","Korean"],["th-TH","Thai"],["ms-MY","Malay"],["id-ID","Indonesian"],["tl-PH","Filipino"],["si-LK","Sinhala"],["ne-NP","Nepali"],["tr-TR","Turkish"],["fa-IR","Persian"],["vi-VN","Vietnamese"]];
+const $=id=>document.getElementById(id);
+for(const s of [$("myLang"),$("theirLang")])for(const[c,n]of LANGS){const o=document.createElement("option");o.value=c;o.textContent=n;s.appendChild(o);}
+$("myLang").value=localStorage.getItem("my")||"ta-IN";$("theirLang").value=localStorage.getItem("their")||"en-IN";
+["myLang","theirLang"].forEach(i=>$(i).onchange=()=>{localStorage.setItem("my",$("myLang").value);localStorage.setItem("their",$("theirLang").value)});
+$("swap").onclick=()=>{const a=$("myLang").value;$("myLang").value=$("theirLang").value;$("theirLang").value=a;$("myLang").onchange()};
+const short=c=>c.split("-")[0]==="tl"?"tl":c.split("-")[0];
+async function translate(text,from,to){
+ const sl=short(from),tl=short(to);
+ try{const r=await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`);
+  if(r.ok){const j=await r.json();return j[0].map(x=>x[0]).join("");}}catch(e){}
+ const r=await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${sl}|${tl}`);
+ const j=await r.json();return j.responseData.translatedText;
+}
+let voices=[];const lv=()=>voices=speechSynthesis.getVoices();lv();speechSynthesis.onvoiceschanged=lv;
+function speak(text,lang){if(!$("speakOut").checked)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=lang;
+ const v=voices.find(v=>v.lang.replace("_","-")===lang)||voices.find(v=>v.lang.startsWith(short(lang)));if(v)u.voice=v;speechSynthesis.speak(u);}
+function addMsg(who,src,tr,lang){const d=document.createElement("div");d.className="msg "+who;
+ d.innerHTML=`<button class="say">🔊</button><div class="src"></div><div class="tr"></div>`;
+ d.querySelector(".src").textContent=(who==="me"?"You: ":"They: ")+src;d.querySelector(".tr").textContent=tr;
+ d.querySelector(".say").onclick=()=>{const s=$("speakOut").checked;$("speakOut").checked=true;speak(tr,lang);$("speakOut").checked=s};
+ $("log").prepend(d);}
+async function handle(who,text){const from=who==="me"?$("myLang").value:$("theirLang").value;const to=who==="me"?$("theirLang").value:$("myLang").value;
+ $("status").textContent="Translating…";try{const t=await translate(text,from,to);addMsg(who,text,t,to);speak(t,to);$("status").textContent="";}
+ catch(e){$("status").textContent="Translation failed. Check internet.";}}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,active=null;
+function listen(who){if(!SR){$("status").textContent="Voice input needs Chrome. You can still type.";return;}
+ if(rec){rec.onend=null;rec.stop();rec=null;$("btnMe").classList.remove("on");$("btnThem").classList.remove("on");if(active===who){active=null;$("status").textContent="";return;}}
+ active=who;rec=new SR();rec.lang=who==="me"?$("myLang").value:$("theirLang").value;rec.interimResults=false;rec.maxAlternatives=1;
+ $(who==="me"?"btnMe":"btnThem").classList.add("on");$("status").textContent="Listening…";
+ rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript;handle(who,t)};
+ rec.onerror=e=>{$("status").textContent="Mic: "+e.error};
+ rec.onend=()=>{$("btnMe").classList.remove("on");$("btnThem").classList.remove("on");rec=null;
+  if(who==="them"&&$("cont").checked&&active==="them"){setTimeout(()=>{active=null;listen("them")},900)}else{active=null;if($("status").textContent==="Listening…")$("status").textContent="";}};
+ rec.start();}
+$("btnMe").onclick=()=>listen("me");$("btnThem").onclick=()=>listen("them");
+$("typeMe").onclick=()=>{const t=$("typed").value.trim();if(t){handle("me",t);$("typed").value=""}};
+$("typeThem").onclick=()=>{const t=$("typed").value.trim();if(t){handle("them",t);$("typed").value=""}};
+</script>
+</body>
+</html>
