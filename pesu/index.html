@@ -87,9 +87,13 @@ async function translate(text,from,to){
 let voices=[];const lv=()=>voices=speechSynthesis.getVoices();lv();speechSynthesis.onvoiceschanged=lv;
 function speak(text,lang,force,done){if(!force&&!$("speakOut").checked){done&&done();return;}speechSynthesis.cancel();
  const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.rate=+$("rate").value;
- const v=voices.find(v=>v.lang.replace("_","-")===lang)||voices.find(v=>v.lang.startsWith(lang.split("-")[0]));if(v)u.voice=v;
- if(!v&&voices.length)$("status").textContent="No phone voice for this language; showing text. Add it in Settings → Text-to-speech.";
- u.onend=()=>done&&done();u.onerror=()=>done&&done();speechSynthesis.speak(u);}
+ const v=voices.find(v=>v.lang.replace("_","-")===lang)||voices.find(v=>v.lang.startsWith(lang.split("-")[0]));
+ if(!v){gspeak(text,lang,done);return;}u.voice=v;
+ let ok=false;u.onstart=()=>{ok=true};u.onend=()=>done&&done();u.onerror=()=>{if(!ok)gspeak(text,lang,done);else done&&done()};speechSynthesis.speak(u);
+ setTimeout(()=>{if(!ok&&!speechSynthesis.speaking){speechSynthesis.cancel();gspeak(text,lang,done)}},2500);}
+function gspeak(text,lang,done){const parts=text.match(/.{1,180}(\s|$)/g)||[text];let i=0;
+ const next=()=>{if(i>=parts.length){done&&done();return;}const a=new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${code(lang)}&q=${encodeURIComponent(parts[i++].trim())}`);
+  a.playbackRate=+$("rate").value||1;a.onended=next;a.onerror=()=>{$("status").textContent="No voice for this language on this phone; read the text.";done&&done()};a.play().catch(()=>{$("status").textContent="Tap 🔊 to hear it.";done&&done()});};next();}
 let HIST=st.log||[];
 function render(m){const d=document.createElement("div");d.className="msg "+m.who;
  d.innerHTML=`<div class="src"></div><div class="tr"></div><div class="acts"><button>🔊</button><button>⛶ Show</button><button>📋</button></div>`;
@@ -116,13 +120,13 @@ async function listen(who){
  if(active===who){stopRec();$("live").textContent="";return;}stopRec();speechSynthesis.cancel();
  active=who;rec=new SR();rec.lang=who==="me"?$("myLang").value:$("theirLang").value;rec.interimResults=true;rec.continuous=false;
  (f2fOn?$(who==="me"?"fMe":"fThem"):$(who==="me"?"btnMe":"btnThem")).classList.add("on");
- $("live").textContent="Listening… speak now";let final="";
+ $("live").textContent="Listening in "+$(who==="me"?"myLang":"theirLang").selectedOptions[0].text+"… speak now";let final="",lastI="";
  rec.onaudiostart=()=>{$("live").textContent="🎙️ Hearing you…"};
- rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)final+=t;else interim+=t;}
+ rec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)final+=t;else interim+=t;}lastI=interim;
   $("live").textContent=(final+interim)||"Listening…";if(f2fOn)(who==="me"?$("fBot"):$("fTop")).textContent=final+interim;};
  rec.onerror=e=>{const M={"not-allowed":"Microphone not allowed. Lock icon → Permissions → Microphone → Allow.","service-not-allowed":"Voice service blocked here. Open in Chrome.","network":"Voice needs internet (Google speech). Check data/Wi-Fi.","language-not-supported":"This language isn't supported for speaking. Try English or type.","audio-capture":"No microphone found or another app is using it.","no-speech":"Didn't hear anything. Tap and speak a little louder."};
   $("status").textContent=M[e.error]||("Mic error: "+e.error);if(e.error==="service-not-allowed")$("chrome").style.display="block";};
- rec.onend=()=>{const w=who;stopRec();
+ rec.onend=()=>{const w=who;stopRec();if(!final.trim()&&lastI.trim())final=lastI;
   if(final.trim()){handle(w,final.trim(),()=>{
     if($("cont").checked&&w==="them")listen("them");
     else if($("auto").checked)listen(w==="me"?"them":"me");});}
